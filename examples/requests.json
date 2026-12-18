@@ -1,0 +1,17 @@
+[
+  {
+    "request_id": "m31-r",
+    "target": "M31",
+    "ra": 10.6847,
+    "dec": 41.2688,
+    "filter": "R",
+    "exptime": 60,
+    "nframes": 5,
+    "samples": 4,
+    "cadence_s": 1800,
+    "allow_partial": true,
+    "priority": 10,
+    "start": "2026-12-18T12:00:00Z",
+    "end": "2026-12-18T22:00:00Z"
+  }
+]

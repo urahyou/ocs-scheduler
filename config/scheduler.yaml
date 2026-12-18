@@ -1,0 +1,16 @@
+# Fictional test station. Replace all names and limits before integration.
+tel_id: 1001
+telescope: VT1
+instrument: imager
+detector: VD1
+filters: [B, V, R, I]
+lon: 95.0
+lat: 38.0
+elevation_m: 4200
+max_sun_alt: -12
+max_alt: 85
+setup_s: 40
+readout_s: 4
+max_age_s: 30
+retry_s: 30
+policy: priority

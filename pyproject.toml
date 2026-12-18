@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ocs-scheduler"
+version = "0.1.0"
+description = "Standalone single-telescope target selection for AAOS"
+requires-python = ">=3.11"
+dependencies = ["astropy>=6", "numpy>=1.26", "pydantic>=2.7,<3", "psycopg2-binary>=2.9.9", "PyYAML>=6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[project.scripts]
+ocs-scheduler = "ocs_scheduler.main:main"
+
+[tool.setuptools.package-data]
+"ocs_scheduler.data" = ["schema.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
