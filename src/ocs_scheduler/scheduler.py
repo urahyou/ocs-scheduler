@@ -4,7 +4,7 @@ from .aaos.station import call
 from .algorithm.constraints import eligible, unavailable
 from .algorithm.planner import prepare_night
 from .algorithm.selector import select_next, wait
-from .algorithm.too import should_preempt
+from .algorithm.too import control_advice
 from .data.database import Database
 from .models import (
     Conditions,
@@ -170,18 +170,7 @@ class Scheduler:
             task = repo.active()
             ctx = self.context(repo)
             items = repo.candidates()
-        advice = None
-        if not unavailable(ctx, require_idle=False):
-            for alert in items:
-                if alert.request.level != "L0" or not eligible(alert, ctx):
-                    continue
-                if task and should_preempt(task.item, alert):
-                    advice = {
-                        "action": "INTERRUPT",
-                        "dispatch_id": task.dispatch_id,
-                        "qid": alert.qid,
-                    }
-                elif task is None and ctx.conditions.idle:
-                    advice = {"action": "WAKEUP", "qid": alert.qid}
-                break
-        return {"active": task.model_dump(mode="json") if task else None, "advice": advice}
+        return {
+            "active": task.model_dump(mode="json") if task else None,
+            "advice": control_advice(items, ctx, task),
+        }

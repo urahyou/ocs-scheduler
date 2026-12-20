@@ -96,3 +96,23 @@ def test_restart_and_stale_telemetry(scheduler, req, state, now):
         s.observe_conditions(state.model_copy(update={"observed_at": now - timedelta(seconds=2)}))
     s.observe_conditions(state.model_copy(update={"observed_at": s.clock(), "safe": False}))
     assert s.get_next_task().reason == "unsafe_or_manual"
+
+
+def test_service_matches_pure_selection(scheduler, now, req, state):
+    from ocs_scheduler.algorithm import select_next
+    from ocs_scheduler.models import ObservationContext
+
+    s = scheduler
+    requests = [
+        req,
+        req.model_copy(
+            update={"request_id": "deadline", "level": "L2", "end": now + timedelta(minutes=12)}
+        ),
+        req.model_copy(update={"request_id": "blocked", "level": "L0", "filter": "unknown"}),
+    ]
+    s.submit(requests)
+    with s.db.transaction() as repo:
+        items = repo.candidates()
+    pure = select_next(items, ObservationContext(site=s.site, now=now, conditions=state))
+    assert pure.item.request.request_id == "deadline"
+    assert pure.item == s.get_next_task("comparison").item

@@ -1,0 +1,55 @@
+{
+  "now": "2026-12-14T14:00:00Z",
+  "conditions": {
+    "observed_at": "2026-12-14T14:00:00Z",
+    "safe": true,
+    "automatic": true,
+    "idle": true,
+    "cloud_pct": 5
+  },
+  "items": [
+    {
+      "qid": 1,
+      "sample": 1,
+      "remaining": 5,
+      "ready_at": "2026-12-14T12:00:00Z",
+      "request": {
+        "request_id": "m31-r",
+        "target": "M31",
+        "ra": 10.6847,
+        "dec": 41.2688,
+        "filter": "R",
+        "exptime": 60,
+        "nframes": 5,
+        "samples": 4,
+        "cadence_s": 1800,
+        "allow_partial": true,
+        "priority": 10,
+        "start": "2026-12-14T12:00:00Z",
+        "end": "2026-12-14T22:00:00Z"
+      }
+    },
+    {
+      "qid": 2,
+      "sample": 1,
+      "remaining": 5,
+      "ready_at": "2026-12-14T12:00:00Z",
+      "request": {
+        "request_id": "m33-i",
+        "target": "M33",
+        "ra": 23.4621,
+        "dec": 30.66,
+        "filter": "I",
+        "exptime": 60,
+        "nframes": 5,
+        "samples": 4,
+        "cadence_s": 1800,
+        "allow_partial": true,
+        "priority": 10,
+        "start": "2026-12-14T12:00:00Z",
+        "end": "2026-12-14T14:12:00Z",
+        "level": "L2"
+      }
+    }
+  ]
+}

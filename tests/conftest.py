@@ -4,13 +4,10 @@ import secrets
 from datetime import datetime
 from pathlib import Path
 
-import psycopg2
 import pytest
 import yaml
 
-from ocs_scheduler.data.database import Database
 from ocs_scheduler.models import Conditions, ObservationRequest, QueueItem, Site
-from ocs_scheduler.scheduler import Scheduler
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,6 +42,11 @@ def scheduler(site, now, state):
     dsn = os.getenv("OCS_TEST_DSN")
     if not dsn:
         pytest.skip("set OCS_TEST_DSN for PostgreSQL integration tests")
+    import psycopg2
+
+    from ocs_scheduler.data.database import Database
+    from ocs_scheduler.scheduler import Scheduler
+
     tel = secrets.randbelow(10**9) + 10**9
     site = site.model_copy(update={"tel_id": tel})
     db = Database(dsn, tel)

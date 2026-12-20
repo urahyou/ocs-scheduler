@@ -9,9 +9,9 @@ import psycopg2
 from psycopg2.extras import Json, RealDictCursor, execute_values
 
 from ..algorithm.lifecycle import demotions, night
+from ..algorithm.progress import settle
 from ..astronomy.duration import duration
 from ..models import Conditions, ObservationRequest, QueueItem, Task, TaskResult
-from .queue import frames_left
 
 
 def read_request(raw):
@@ -345,58 +345,45 @@ class Repository:
         row = self.cur.fetchone()
         if not row or (row["aaos_task_id"] and row["aaos_task_id"] != result.task_id):
             raise ValueError("no matching active dispatch")
-        if (
-            not row["created_at"]
-            <= (result.started_at or result.ended_at)
-            <= result.ended_at
-            <= now + timedelta(seconds=5)
-        ):
-            raise ValueError("invalid execution time")
         item = read_task(row["snapshot"]).item
         r = item.request
-        left = frames_left(item, result)
-        reason = result.reason.upper()
-        failed = reason not in {"PREEMPTED", "WEATHER", "EQUIPMENT", "MANUAL", "NOT_STARTED"}
-        failures = item.failures + int(result.status == "INCOMPLETE" and failed)
-        status = "done" if not left else ("expired" if now >= r.deadline else "queued")
-        if status == "queued" and failures > site.max_retries:
-            status = "failed"
-        anchor = result.started_at or row["created_at"]
-        if item.first_start and r.allow_partial:
-            anchor = item.first_start
-        first = anchor if r.allow_partial and left < r.nframes else None
+        progress = settle(item, result, row["created_at"], now, site)
         self.cur.execute(
             """UPDATE ocs.tasks SET result=%s,aaos_task_id=%s WHERE dispatch_id=%s""",
             (Json(payload), result.task_id, result.dispatch_id),
         )
-        compensate = (
-            result.ended_at if reason == "PREEMPTED" and r.level == "normal" and left else None
-        )
         self.cur.execute(
             """UPDATE ocs.queue_items SET remaining=%s,status=%s,failures=%s,first_start=%s,
               compensate_after=coalesce(compensate_after,%s) WHERE qid=%s""",
-            (left, status, failures, first, compensate, item.qid),
+            (
+                progress.remaining,
+                progress.status,
+                progress.failures,
+                progress.first_start,
+                progress.compensate_after,
+                item.qid,
+            ),
         )
-        if status == "failed":
+        if progress.status == "failed":
             self.cur.execute(
                 """UPDATE ocs.queue_items SET status='failed' WHERE tel_id=%s AND
                 request_id=%s AND sample>%s AND status='queued'""",
                 (self.tel, r.request_id, item.sample),
             )
-            self.event("failed", {"qid": item.qid, "reason": reason, "attempts": failures})
-        if (
-            status == "queued"
-            and r.level == "L0"
-            and not result.actual_nframes
-            and reason in {"WEATHER", "EQUIPMENT"}
-        ):
-            self.change_level(item.qid, "L1", result.ended_at, reason, night(result.ended_at, site))
-        if not left:
+            self.event(
+                "failed",
+                {"qid": item.qid, "reason": result.reason.upper(), "attempts": progress.failures},
+            )
+        if progress.demote:
+            self.change_level(
+                item.qid, "L1", result.ended_at, result.reason.upper(), night(result.ended_at, site)
+            )
+        if progress.next_ready_at:
             self.cur.execute(
                 """UPDATE ocs.queue_items SET ready_at=greatest(ready_at,%s)
                WHERE tel_id=%s AND request_id=%s AND sample=%s""",
                 (
-                    max(result.ended_at, anchor + timedelta(seconds=r.cadence_s)),
+                    progress.next_ready_at,
                     self.tel,
                     r.request_id,
                     item.sample + 1,
