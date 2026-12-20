@@ -3,6 +3,7 @@
 import logging
 import os
 import socketserver
+import time
 from pathlib import Path
 
 import psycopg2
@@ -19,7 +20,7 @@ class Handler(socketserver.BaseRequestHandler):
         try:
             msg = receive(sock)
             answer = handle(self.server.scheduler, msg)
-        except (ValueError, TypeError, RecursionError):
+        except (ValueError, TypeError, RecursionError, OverflowError):
             answer = {"error": "invalid or conflicting request"}
         except psycopg2.Error as exc:
             logger.error("database operation failed (%s)", exc.pgcode)
@@ -35,6 +36,7 @@ class Handler(socketserver.BaseRequestHandler):
 class Server(socketserver.ThreadingUnixStreamServer):
     def __init__(self, path, scheduler):
         self.scheduler = scheduler
+        self.next_refresh = 0
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         if self.path.parent.stat().st_mode & 0o077:
@@ -42,6 +44,14 @@ class Server(socketserver.ThreadingUnixStreamServer):
         super().__init__(str(path), Handler)
         os.chmod(self.path, 0o600)
         self.inode = self.path.lstat().st_ino
+
+    def service_actions(self):
+        if time.monotonic() >= self.next_refresh:
+            self.next_refresh = time.monotonic() + 60
+            try:
+                self.scheduler.maintain()
+            except psycopg2.Error:
+                logger.exception("could not refresh observing night")
 
     def server_close(self):
         super().server_close()

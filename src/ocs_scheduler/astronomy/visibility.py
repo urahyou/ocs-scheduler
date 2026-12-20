@@ -25,13 +25,13 @@ def _sky(site: Site, times: tuple[datetime, ...], moon: bool):
     frame = AltAz(obstime=t, location=location)
     return (
         frame,
-        get_sun(t).transform_to(frame).alt.deg,
+        get_sun(t).transform_to(frame),
         get_body("moon", t, location).transform_to(frame) if moon else None,
     )
 
 
 def visible_points(request: ObservationRequest, site: Site, times: tuple[datetime, ...]):
-    frame, sun, moon = _sky(site, times, request.min_moon_sep > 0)
+    frame, sun, moon = _sky(site, times, request.min_moon_sep > 0 or request.max_moon_phase < 1)
     target = SkyCoord(
         request.ra * u.deg, request.dec * u.deg, frame="fk5", equinox="J2000"
     ).transform_to(frame)
@@ -40,10 +40,16 @@ def visible_points(request: ObservationRequest, site: Site, times: tuple[datetim
         & (target.alt.deg <= site.max_alt)
         & (target.secz.value >= 1)
         & (target.secz.value <= request.max_airmass)
-        & (sun <= site.max_sun_alt)
+        & (sun.alt.deg <= site.max_sun_alt)
     )
     if moon is not None:
         ok &= target.separation(moon).deg >= request.min_moon_sep
+        if request.max_moon_phase < 1:
+            elongation = sun.separation(moon).rad
+            phase = np.arctan2(
+                sun.distance * np.sin(elongation), moon.distance - sun.distance * np.cos(elongation)
+            )
+            ok &= (1 + np.cos(phase)) / 2 <= request.max_moon_phase
     return np.asarray(ok)
 
 

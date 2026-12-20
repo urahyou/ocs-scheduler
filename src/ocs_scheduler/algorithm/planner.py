@@ -21,7 +21,13 @@ def prepare_night(
     keys = []
     for item in items:
         r = item.request
-        if r.level != "normal" or r.filter not in site.filters or r.end <= start or r.start >= end:
+        if (
+            r.level != "normal"
+            or r.mode not in site.modes
+            or r.filter not in site.filters
+            or r.deadline <= start
+            or r.start >= end
+        ):
             continue
         if r.request_id not in slots:
             slots[r.request_id] = visible_points(r, site, times)
@@ -33,7 +39,7 @@ def prepare_night(
         valid = [
             times[i]
             for i in indices
-            if max(item.ready_at, r.start) <= times[i] and times[i + n] <= r.end
+            if max(item.ready_at, r.start) <= times[i] and times[i + n] <= r.deadline
         ]
         if valid:
             keys.append((valid[0], r.priority, valid[-1], item.qid))

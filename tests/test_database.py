@@ -17,7 +17,7 @@ def result(task, now, **changes):
                 "ended_at": now,
                 "status": "COMPLETE",
                 "released": True,
-                "actual_nframe": task.item.remaining,
+                "actual_nframes": task.item.remaining,
             }
             | changes
         )
@@ -36,7 +36,7 @@ def test_concurrent_and_recovery(scheduler, req, now):
     (task,) = [d for d in decisions if isinstance(d, Task)]
     restarted = Scheduler(s.site, s.db, s.clock)
     assert restarted.get_next_task().reason == "unresolved_dispatch"
-    for change in ({"actual_nframe": 6}, {"released": False}, {"actual_nframe": 3}):
+    for change in ({"actual_nframes": 6}, {"released": False}, {"actual_nframes": 3}):
         with pytest.raises(ValueError):
             restarted.report_result(result(task, now, **change))
     assert restarted.query()["active"]["dispatch_id"] == task.dispatch_id
@@ -63,7 +63,7 @@ def test_preempt_and_resume(scheduler, now, req, allow, remaining):
     advice = s.query()["advice"]
     assert advice["action"] == "INTERRUPT" and advice["dispatch_id"] == first.dispatch_id
     assert s.get_next_task().reason == "unresolved_dispatch"
-    s.report_result(result(first, now, status="INCOMPLETE", reason="preempted", actual_nframe=3))
+    s.report_result(result(first, now, status="INCOMPLETE", reason="preempted", actual_nframes=3))
     assert s.get_next_task("R1").reason == "duplicate_inquiry"
     urgent = s.get_next_task("R2")
     assert urgent.item.request.level == "L0"
@@ -79,7 +79,9 @@ def test_reply_lost_before_start(scheduler, req, now):
     first = s.get_next_task()
     assert s.lookup(first.dispatch_id)["result"] is None
     s.report_result(
-        result(first, now, task_id=None, actual_nframe=0, status="INCOMPLETE", reason="NOT_STARTED")
+        result(
+            first, now, task_id=None, actual_nframes=0, status="INCOMPLETE", reason="NOT_STARTED"
+        )
     )
     assert s.lookup(first.dispatch_id)["result"]["reason"] == "NOT_STARTED"
     assert s.get_next_task().item.remaining == 5

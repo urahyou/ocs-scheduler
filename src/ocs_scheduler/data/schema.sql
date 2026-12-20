@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS ocs.queue_items (
     ready_at timestamptz NOT NULL,
     planned_order integer,
     planned_latest timestamptz,
-    status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','running','done','expired')),
+    status text NOT NULL DEFAULT 'queued',
     FOREIGN KEY (tel_id,request_id) REFERENCES ocs.obs_requests,
     UNIQUE (tel_id,request_id,sample),
     UNIQUE (tel_id,qid)
@@ -44,3 +44,20 @@ CREATE TABLE IF NOT EXISTS ocs.events (
     UNIQUE(tel_id,event_id)
 );
 CREATE INDEX IF NOT EXISTS event_lookup ON ocs.events(tel_id,kind,id DESC);
+
+CREATE INDEX IF NOT EXISTS task_history ON ocs.tasks(qid,created_at DESC);
+
+-- Upgrade an existing four-table installation in place. Original snapshots stay immutable.
+ALTER TABLE ocs.queue_items ADD COLUMN IF NOT EXISTS current_level text
+    CHECK(current_level IN ('L0','L1','L2','normal')),
+    ADD COLUMN IF NOT EXISTS level_since timestamptz,
+    ADD COLUMN IF NOT EXISTS failures integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS compensate_after timestamptz,
+    ADD COLUMN IF NOT EXISTS bonus integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS first_start timestamptz;
+ALTER TABLE ocs.queue_items DROP CONSTRAINT IF EXISTS queue_items_status_check;
+ALTER TABLE ocs.queue_items ADD CONSTRAINT queue_items_status_check
+    CHECK(status IN ('queued','running','done','expired','failed','withdrawn'));
+CREATE UNIQUE INDEX IF NOT EXISTS one_alert ON ocs.obs_requests(tel_id,(payload->>'alert_id'))
+    WHERE payload->>'alert_id' IS NOT NULL;
+ALTER TABLE ocs.tasks ADD COLUMN IF NOT EXISTS dispatched_at timestamptz;

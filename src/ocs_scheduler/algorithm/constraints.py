@@ -24,8 +24,9 @@ def eligible(item: QueueItem, ctx: ObservationContext) -> bool:
     return bool(
         ctx.conditions
         and ctx.conditions.cloud_pct <= r.max_cloud_pct
+        and r.mode in ctx.site.modes
         and r.filter in ctx.site.filters
         and max(r.start, item.ready_at) <= ctx.now
-        and ctx.now + span <= r.end
+        and ctx.now + span <= r.deadline
         and visible(r, ctx.site, ctx.now, span)
     )

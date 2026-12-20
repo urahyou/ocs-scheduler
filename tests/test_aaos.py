@@ -55,7 +55,7 @@ def test_socket_exchange(scheduler, req, now):
                     "task_id": "81",
                     "event_id": "E1",
                     "ended_at": now.isoformat(),
-                    "actual_nframe": 5,
+                    "actual_nframes": 5,
                     "status": "COMPLETE",
                     "released": True,
                 }

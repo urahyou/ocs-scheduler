@@ -3,6 +3,7 @@ tel_id: 1001
 telescope: VT1
 instrument: imager
 detector: VD1
+modes: [image]
 filters: [B, V, R, I]
 lon: 95.0
 lat: 38.0
@@ -14,3 +15,10 @@ readout_s: 4
 max_age_s: 30
 retry_s: 30
 policy: priority
+timezone: Asia/Shanghai
+night_boundary_hour: 12
+nside: 1024
+urgency_step_s: 600
+max_retries: 1
+# Adapter endpoint for CONTROL, QUERY and optional ETC. Leave null for offline operation.
+station_socket: null

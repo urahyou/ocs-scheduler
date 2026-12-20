@@ -8,7 +8,7 @@ from pydantic import AwareDatetime, TypeAdapter
 
 from .aaos.server import Server
 from .data.database import Database
-from .models import Conditions, ObservationRequest, Site, TaskResult
+from .models import Conditions, Site, TaskResult
 from .scheduler import Scheduler
 
 
@@ -34,8 +34,13 @@ def main():
         case "init":
             db.initialize()
         case "load":
-            requests = TypeAdapter(list[ObservationRequest]).validate_json(args.file.read_bytes())
+            requests = [
+                scheduler.resolve(r)
+                for r in TypeAdapter(list[dict]).validate_json(args.file.read_bytes())
+            ]
             print(scheduler.submit(requests))
+            if site.station_socket:
+                scheduler.control()
         case "conditions":
             scheduler.observe_conditions(Conditions.model_validate_json(args.file.read_bytes()))
         case "result":

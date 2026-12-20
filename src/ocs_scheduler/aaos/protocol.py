@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from ..models import Conditions, Identifier, Model, ObservationRequest, TaskResult
+from ..models import Conditions, Identifier, Model, TaskResult, Timestamp
 from .siu import encode
 
 HEADER = struct.Struct("=I")
@@ -44,10 +44,23 @@ def send(sock, msg, *, response=True):
 
 
 class Header(Model):
-    operate: Literal["request", "result", "query", "conditions", "push"]
+    operate: Literal[
+        "request", "result", "query", "conditions", "push", "bind", "sent", "withdraw", "reconcile"
+    ]
     timestam: str | None = None
     request_id: Identifier | None = None
     dispatch_id: Identifier | None = None
+
+
+class Receipt(Model):
+    dispatch_id: Identifier
+    task_id: Identifier
+    dispatched_at: Timestamp | None = None
+
+
+class Withdrawal(Model):
+    request_id: Identifier
+    revision: int = Field(ge=1)
 
 
 class Telescope(Model):
@@ -61,7 +74,22 @@ def handle(scheduler, msg):
         raise ValueError("unknown telescope")
     op = header.operate
     if op == "request":
-        return encode(scheduler.get_next_task(header.request_id), scheduler.site)
+        return encode(
+            scheduler.get_next_task(header.request_id), scheduler.site, native=not header.request_id
+        )
+    if op in ("bind", "sent"):
+        receipt = Receipt.model_validate(msg.get("receipt"))
+        if (op == "sent") != (receipt.dispatched_at is not None):
+            raise ValueError("receipt time required only for sent")
+        scheduler.bind(receipt.dispatch_id, receipt.task_id, receipt.dispatched_at)
+        return {"ack": receipt.dispatch_id}
+    if op == "withdraw":
+        w = Withdrawal.model_validate(msg.get("withdraw"))
+        return {"withdrawn": scheduler.withdraw(w.request_id, w.revision)}
+    if op == "reconcile":
+        if not header.dispatch_id:
+            raise ValueError("missing dispatch")
+        return scheduler.reconcile(header.dispatch_id)
     if op == "query":
         if header.dispatch_id:
             return {"record": scheduler.lookup(header.dispatch_id)}
@@ -73,7 +101,9 @@ def handle(scheduler, msg):
         scheduler.report_result(result)
         return {"ack": result.event_id}
     if op == "push":
-        request = ObservationRequest.model_validate(msg.get("request"))
+        request = scheduler.resolve(msg.get("request"))
         scheduler.submit([request])
-        return {"ack": request.request_id, **scheduler.query()}
+        return {"ack": request.request_id, **scheduler.control()}
+    if op == "conditions" and scheduler.site.station_socket:
+        return {"ack": op, **scheduler.control()}
     return {"ack": op}

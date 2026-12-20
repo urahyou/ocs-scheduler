@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def now():
-    return datetime.fromisoformat("2026-12-18T14:00:00Z")
+    return datetime.fromisoformat("2026-12-14T14:00:00Z")
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def scheduler(site, now, state):
     dsn = os.getenv("OCS_TEST_DSN")
     if not dsn:
         pytest.skip("set OCS_TEST_DSN for PostgreSQL integration tests")
-    tel = secrets.randbelow(10**12) + 10**12
+    tel = secrets.randbelow(10**9) + 10**9
     site = site.model_copy(update={"tel_id": tel})
     db = Database(dsn, tel)
     db.initialize()
